@@ -1,103 +1,292 @@
-﻿Privacy Policy
-Effective Date: December 2, 2026
-Introduction and Organizational Info
-We, at Armory 360, are dedicated to serving our users and visitors to the best of our abilities. Part of our commitment involves the responsible management of personal information collected through our website armory360official.github.io/Armory360/ and any related interactions. Our primary goals in processing this information include:
-* Providing and maintaining our 3D airsoft loadout planner, user accounts, and saved build features.
-* Enhancing the user experience on our platform by remembering operator preferences and cart selections.
-* Providing timely support and responding to inquiries or feedback.
-* Maintaining the technical security, stability, and performance of our website.
-It is our policy to process personal information with the utmost respect for privacy and security. We adhere to all relevant regulations and guidelines to ensure that the data we handle is protected against unauthorized access, disclosure, alteration, and destruction. Our practices are designed to safeguard the confidentiality and integrity of your personal information while enabling us to deliver the services you trust us with.
-* We do not have a designated Data Protection Officer (DPO), but we remain fully committed to addressing your privacy concerns. Should you have any questions or require further information about how we manage personal information, please contact us at Armory360Official@gmail.com.
-Your privacy is our priority. We are committed to processing your personal information transparently and with your safety in mind. This commitment extends to our collaboration with third-party infrastructure, authentication, and affiliate services that process data on our behalf. Please note that Armory 360 does not process payments or handle billing directly; all product purchases and checkouts are completed externally on Evike.com.
-Scope and Application
-Our privacy policy is designed to protect the personal information of all visitors and registered users of armory360official.github.io/Armory360/. Whether you are just browsing our 3D loadout planner or using our services as a registered user to save and share builds, we ensure that your personal data is processed with the highest standards of privacy and security. This policy outlines our practices and your rights related to personal information.
-Data Collection and Processing
-Our commitment to transparency and data protection extends to how we collect and use your personal information. We gather personal data through various interactions, including when you create an account, customize your operator profile, save or share loadouts, submit a contact message, or click outbound product and affiliate links.
-The following list details the types of personal information we may process:
-* Email address
-* Display name / Callsign and profile avatar image (uploaded or Discord profile picture)
-* Saved loadout configurations and operator preferences (body model, height, weight, and primary field terrain)
-* IP address and IP-based approximate location (processed by hosting and authentication infrastructure)
-* Browser information, language, and operating system details
-* Interaction logs (such as outbound clicks on Evike.com product and affiliate links)
-Please note that we only process information that is essential for delivering our services, complying with legal obligations, or enhancing your user experience.
-Key Purposes of Processing
-At Armory 360, we process personal information transparently and solely for the purposes for which it was collected:
-* Authentication and security: Managing user sign-ups, logins (via email/password or Discord OAuth), and account protection.
-* Customizing and adapting user experience: Saving your 3D loadouts, operator measurements, theme preference, and temporary cart selections.
-* Content delivery: Hosting and serving the website and 3D assets reliably.
-* Fraud prevention and risk management: Protecting accounts and infrastructure against spam, abuse, and unauthorized access.
-* Customer support: Responding to inquiries submitted via email or our contact form.
-* Compliance with legal obligations: Meeting applicable legal and regulatory requirements.
-Data Storage and Protection
-Data Storage
-* Server Locations: Personal information and saved account data are stored on secure servers located in the United States. For services that require international data transfer, we ensure that such transfers comply with all applicable laws and maintain data protection standards equivalent to those in our primary location.
-* Data Hosting Partners: We partner with reputable cloud and hosting providers (such as GitHub and Supabase) committed to using state-of-the-art security measures.
-Data Protection Measures
-* Encryption: To protect data during transfer and at rest, we employ robust encryption technologies (HTTPS/TLS in transit and encryption at rest).
-* Access Control: Access to personal information is strictly limited through authentication and row-level security controls so users can only access or modify their own profiles and saved builds.
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — Armory 360</title>
+  <!-- Paste your Cookiebot <script> tag right below this line if you are using the Cookiebot banner -->
+  <script>
+    (function () {
+      try {
+        const saved = localStorage.getItem('a360theme');
+        if (saved) document.documentElement.dataset.theme = saved;
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    :root {
+      --bg: #121411;
+      --surface: #1b1e19;
+      --border: #2c3128;
+      --text: #e8eae5;
+      --muted: #9aa193;
+      --accent: #d4a838;
+      --accent-hover: #e5ba4b;
+    }
+    [data-theme="light"] {
+      --bg: #f5f6f3;
+      --surface: #ffffff;
+      --border: #d8dcd3;
+      --text: #1a1c18;
+      --muted: #585e53;
+      --accent: #9e7818;
+      --accent-hover: #7d5e10;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .brand {
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 1.1rem;
+    }
+    .back-link {
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.92rem;
+      padding: 6px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg);
+    }
+    .back-link:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    main {
+      max-width: 900px;
+      margin: 36px auto;
+      padding: 32px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    h1 {
+      margin-top: 0;
+      font-size: 2rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+    .effective-date {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-top: -6px;
+      margin-bottom: 28px;
+    }
+    h2 {
+      margin-top: 32px;
+      font-size: 1.35rem;
+      color: var(--accent);
+    }
+    h3 {
+      margin-top: 22px;
+      font-size: 1.08rem;
+    }
+    p, li {
+      font-size: 0.98rem;
+    }
+    ul {
+      padding-left: 22px;
+    }
+    li {
+      margin-bottom: 8px;
+    }
+    a {
+      color: var(--accent);
+    }
+    a:hover {
+      color: var(--accent-hover);
+    }
+    .table-wrap {
+      overflow-x: auto;
+      margin: 20px 0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      min-width: 680px;
+    }
+    th, td {
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: rgba(212, 168, 56, 0.1);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    tr:last-child td {
+      border-bottom: none;
+    }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+      padding: 24px 16px 40px;
+    }
+    @media (max-width: 640px) {
+      main {
+        margin: 16px;
+        padding: 20px;
+      }
+      h1 { font-size: 1.6rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="brand" href="./index.html">ARMORY 360</a>
+    <a class="back-link" href="./index.html">← Back to Loadout Planner</a>
+  </header>
+
+  <main>
+    <h1>Privacy Policy</h1>
+    <p class="effective-date"><strong>Effective Date:</strong> December 2, 2026</p>
+
+    <h2>Introduction and Organizational Info</h2>
+    <p>
+      We, at <strong>Armory 360</strong>, are dedicated to serving our users and visitors to the best of our abilities. Part of our commitment involves the responsible management of personal information collected through our website
+      <a href="https://github.io">armory360official.github.io/Armory360/</a> and any related interactions. Our primary goals in processing this information include:
+    </p>
+    <ul>
+      <li>Providing and maintaining our 3D airsoft loadout planner, user accounts, and saved build features.</li>
+      <li>Enhancing the user experience on our platform by remembering operator preferences and cart selections.</li>
+      <li>Providing timely support and responding to inquiries or feedback.</li>
+      <li>Maintaining the technical security, stability, and performance of our website.</li>
+    </ul>
+    <p>
+      It is our policy to process personal information with the utmost respect for privacy and security. We adhere to all relevant regulations and guidelines to ensure that the data we handle is protected against unauthorized access, disclosure, alteration, and destruction. Our practices are designed to safeguard the confidentiality and integrity of your personal information while enabling us to deliver the services you trust us with.
+    </p>
+    <ul>
+      <li>
+        We do not have a designated Data Protection Officer (DPO), but we remain fully committed to addressing your privacy concerns. Should you have any questions or require further information about how we manage personal information, please contact us at
+        <a href="mailto:Armory360Official@gmail.com">Armory360Official@gmail.com</a>.
+      </li>
+    </ul>
+    <p>
+      Your privacy is our priority. We are committed to processing your personal information transparently and with your safety in mind. This commitment extends to our collaboration with third-party infrastructure, authentication, and affiliate services that process data on our behalf. Please note that Armory 360 does not process payments or handle billing directly; all product purchases and checkouts are completed externally on <strong>Evike.com</strong>.
+    </p>
+
+    <h2>Scope and Application</h2>
+    <p>
+      Our privacy policy is designed to protect the personal information of all visitors and registered users of
+      <a href="https://github.io">armory360official.github.io/Armory360/</a>.
+      Whether you are just browsing our 3D loadout planner or using our services as a registered user to save and share builds, we ensure that your personal data is processed with the highest standards of privacy and security. This policy outlines our practices and your rights related to personal information.
+    </p>
+
+    <h2>Data Collection and Processing</h2>
+    <p>
+      Our commitment to transparency and data protection extends to how we collect and use your personal information. We gather personal data through various interactions, including when you create an account, customize your operator profile, save or share loadouts, submit a contact message, or click outbound product and affiliate links.
+    </p>
+    <p>The following list details the types of personal information we may process:</p>
+    <ul>
+      <li>Email address</li>
+      <li>Display name / Callsign and profile avatar image (uploaded or Discord profile picture)</li>
+      <li>Saved loadout configurations and operator preferences (body model, height, weight, and primary field terrain)</li>
+      <li>IP address and IP-based approximate location (processed by hosting and authentication infrastructure)</li>
+      <li>Browser information, language, and operating system details</li>
+      <li>Interaction logs (such as outbound clicks on Evike.com product and affiliate links)</li>
+    </ul>
+    <p>
+      Please note that we only process information that is essential for delivering our services, complying with legal obligations, or enhancing your user experience.
+    </p>
+
+    <h3>Key Purposes of Processing</h3>
+    <p>At Armory 360, we process personal information transparently and solely for the purposes for which it was collected:</p>
+    <ul>
+      <li><strong>Authentication and security:</strong> Managing user sign-ups, logins (via email/password or Discord OAuth), and account protection.</li>
+      <li><strong>Customizing and adapting user experience:</strong> Saving your 3D loadouts, operator measurements, theme preference, and temporary cart selections.</li>
+      <li><strong>Content delivery:</strong> Hosting and serving the website and 3D assets reliably.</li>
+      <li><strong>Fraud prevention and risk management:</strong> Protecting accounts and infrastructure against spam, abuse, and unauthorized access.</li>
+      <li><strong>Customer support:</strong> Responding to inquiries submitted via email or our contact form.</li>
+      <li><strong>Compliance with legal obligations:</strong> Meeting applicable legal and regulatory requirements.</li>
+    </ul>
+
+    <h2>Data Storage and Protection</h2>
+    <h3>Data Storage</h3>
+    <ul>
+      <li>
+        <strong>Server Locations:</strong> Personal information and saved account data are stored on secure servers located in the <strong>United States</strong>. For services that require international data transfer, we ensure that such transfers comply with all applicable laws and maintain data protection standards equivalent to those in our primary location.
+      </li>
+      <li>
+        <strong>Data Hosting Partners:</strong> We partner with reputable cloud and hosting providers (such as GitHub and Supabase) committed to using state-of-the-art security measures.
+      </li>
+    </ul>
+
+    <h3>Data Protection Measures</h3>
+    <ul>
+      <li><strong>Encryption:</strong> To protect data during transfer and at rest, we employ robust encryption technologies (HTTPS/TLS in transit and encryption at rest).</li>
+	  • 
+Access Control: Access to personal information is strictly limited through authentication and row-level security controls so users can only access or modify their own profiles and saved builds.
 Data Sharing and Disclosure
 At Armory 360, we do not sell your personal information. We only share data with essential third-party service providers who perform services on our behalf, as outlined below:
-Service Name
-	Provider
-	Purpose(s)
-	Collected Personal Data Type(s)
-	Privacy Policy Link
-	Legal Basis
-	Discord OAuth
-	Discord Inc.
-	Authentication and security; customizing and adapting user experience
-	Email address, Discord username, avatar URL, IP address
-	Discord Privacy Policy
-	Necessary to perform the account login feature you request (Art. 6(1)(b) GDPR). If you do not provide the required data, we cannot authenticate your account via Discord.
-	Supabase
-	Supabase, Inc.
-	Customizing and adapting user experience; authentication and security; fraud prevention; cloud database & avatar storage
-	Email address, display name/callsign, avatar image, saved loadout data, IP address
-	Supabase Privacy Policy
-	Necessary to perform the account and cloud-save service you request (Art. 6(1)(b) GDPR). If you do not provide the required data, we cannot save your builds or profile.
-	GitHub Pages
-	GitHub, Inc.
-	Content delivery; authentication and security
-	IP address, browser information and language
-	GitHub Privacy Statement
-	Legitimate interests (Art. 6(1)(f) GDPR) for website hosting, reliable content delivery, and maintaining technical security (including protection against DDoS attacks and unauthorized access).
-	Evike.com Affiliate Program
-	Evike.com, Inc.
-	Outbound product links and affiliate referral tracking
-	Browser information and language; outbound click interaction logs
-	Evike.com Privacy Policy
-	Consent via our cookie banner (Art. 6(1)(a) GDPR). Where cookies or tracking identifiers are used, you can withdraw consent at any time via our cookie settings.
-	Data Processing Agreements
+
+Service Name	Provider	Purpose(s)	Collected Personal Data Type(s)	Privacy Policy	Legal Basis
+Discord OAuth
+	Discord Inc.	Authentication and security; customizing and adapting user experience	Email address, Discord username, avatar URL, IP address	Discord Privacy Policy	Necessary to perform the account login feature you request (Art. 6(1)(b) GDPR). If you do not provide the required data, we cannot authenticate your account via Discord.
+Supabase
+	Supabase, Inc.	Customizing and adapting user experience; authentication and security; fraud prevention; cloud database & avatar storage	Email address, display name/callsign, avatar image, saved loadout data, IP address	Supabase Privacy Policy	Necessary to perform the account and cloud-save service you request (Art. 6(1)(b) GDPR). If you do not provide the required data, we cannot save your builds or profile.
+GitHub Pages
+	GitHub, Inc.	Content delivery; authentication and security	IP address, browser information and language	GitHub Privacy Statement	Legitimate interests (Art. 6(1)(f) GDPR) for website hosting, reliable content delivery, and maintaining technical security (including protection against DDoS attacks and unauthorized access).
+Evike.com Affiliate Program
+	Evike.com, Inc.	Outbound product links and affiliate referral tracking	Browser information and language; outbound click interaction logs	Evike.com Privacy Policy	Consent via our cookie banner (Art. 6(1)(a) GDPR). Where cookies or tracking identifiers are used, you can withdraw consent at any time via our cookie settings.
+
+Data Processing Agreements
 When we share your data with third-party service providers, we do so under Data Processing Agreements (DPAs) and standard contractual safeguards that ensure your information is managed in accordance with GDPR and other relevant data protection laws.
 Transparency and Control
-You will always be informed about any significant changes to our sharing practices, and where applicable, you will have the option to consent to such changes. For any queries or concerns about how we share and disclose personal information, please reach out to us at Armory360Official@gmail.com.
+You will always be informed about any significant changes to our sharing practices, and where applicable, you will have the option to consent to such changes. For any queries or concerns about how we share and disclose personal information, please reach out to us at
+.
 User Rights and Choices
 At Armory 360, we recognize and respect your rights regarding your personal information in accordance with the General Data Protection Regulation (GDPR) and other applicable data protection laws:
-* Right of access (Art. 15 GDPR): Request access to the personal information we hold about you and obtain information about how we process it.
-* Right to rectification (Art. 16 GDPR): Request correction or completion of inaccurate or incomplete personal information (you can also update your callsign, avatar, and operator preferences directly in your Account & Settings panel).
-* Right to erasure / "right to be forgotten" (Art. 17 GDPR): Request the deletion of your account and personal information when it is no longer necessary for the purposes for which it was collected.
-* Right to restriction of processing (Art. 18 GDPR): Request that we restrict the processing of your personal information under certain conditions.
-* Right to data portability (Art. 20 GDPR): Receive your personal information in a structured, commonly used, and machine-readable format (you can also export your saved builds directly as a JSON file from your Account & Settings panel).
-* Right to object (Art. 21 GDPR): Object to the processing of your personal information under certain conditions, including processing based on legitimate interests or direct marketing.
-* Right to withdraw consent (Art. 7(3) GDPR): Withdraw your consent at any time where processing is based on consent, without affecting the lawfulness of processing prior to withdrawal.
-* Right to lodge a complaint (Art. 77 GDPR): Lodge a complaint with a supervisory authority if you believe our processing of your personal information violates applicable data protection laws.
+• Right of access (Art. 15 GDPR): Request access to the personal information we hold about you and obtain information about how we process it.
+• Right to rectification (Art. 16 GDPR): Request correction or completion of inaccurate or incomplete personal information (you can also update your callsign, avatar, and operator preferences directly in your Account & Settings panel).
+• Right to erasure / "right to be forgotten" (Art. 17 GDPR): Request the deletion of your account and personal information when it is no longer necessary for the purposes for which it was collected.
+• Right to restriction of processing (Art. 18 GDPR): Request that we restrict the processing of your personal information under certain conditions.
+• Right to data portability (Art. 20 GDPR): Receive your personal information in a structured, commonly used, and machine-readable format (you can also export your saved builds directly as a JSON file from your Account & Settings panel).
+• Right to object (Art. 21 GDPR): Object to the processing of your personal information under certain conditions, including processing based on legitimate interests or direct marketing.
+• Right to withdraw consent (Art. 7(3) GDPR): Withdraw your consent at any time where processing is based on consent, without affecting the lawfulness of processing prior to withdrawal.
+• Right to lodge a complaint (Art. 77 GDPR): Lodge a complaint with a supervisory authority if you believe our processing of your personal information violates applicable data protection laws.
 Exercising Your Rights
-To exercise any of these rights, please contact us at Armory360Official@gmail.com. We will respond to your request in accordance with applicable data protection laws and within the timeframes stipulated by those laws. In some cases, we may need to verify your identity before fulfilling your request to ensure the security of your personal information.
+To exercise any of these rights, please contact us at
+. We will respond to your request in accordance with applicable data protection laws and within the timeframes stipulated by those laws. In some cases, we may need to verify your identity before fulfilling your request to ensure the security of your personal information.
 Cookies, Local Storage, and Tracking Technologies
-At Armory 360, we value your privacy and are committed to being transparent about our use of cookies, browser storage (localStorage), and other tracking technologies on armory360official.github.io/Armory360/.
+At Armory 360, we value your privacy and are committed to being transparent about our use of cookies, browser storage (localStorage), and other tracking technologies on
+.
 Understanding Cookies and Tracking Technologies
 Cookies are small data files placed on your device that enable websites to remember preferences and understand site usage. Browser localStorage stores functional data locally on your device without transmitting it to third-party servers.
 How We Use These Technologies
-* Essential cookies and local storage: Strictly necessary for the website's core functionality, including authentication sessions, security, remembering your dark/light theme choice (a360theme), and keeping items in your gear cart (a360cart). These do not require consent.
-* Performance and analytics cookies: Collect aggregated information about how visitors use our website to help us improve performance, if enabled.
-* Functional cookies: Enable enhanced functionality and personalization, such as remembering user interface preferences.
-* Affiliate and marketing cookies: Used when you interact with outbound links to Evike.com to attribute qualifying referrals. Non-essential tracking cookies are only used if you consent via our cookie banner.
+• Essential cookies and local storage: Strictly necessary for the website's core functionality, including authentication sessions, security, remembering your dark/light theme choice (a360theme), and keeping items in your gear cart (a360cart). These do not require consent.
+• Performance and analytics cookies: Collect aggregated information about how visitors use our website to help us improve performance, if enabled.
+• Functional cookies: Enable enhanced functionality and personalization, such as remembering user interface preferences.
+• Affiliate and marketing cookies: Used when you interact with outbound links to Evike.com to attribute qualifying referrals. Non-essential tracking cookies are only used if you consent via our cookie banner.
 Your Choices and Consent
 Upon your first visit, our cookie consent banner allows you to:
-* Accept all cookies: Consent to the use of all optional cookies and tracking technologies.
-* Reject non-essential cookies: Only essential cookies and local storage will be used to provide necessary website functions.
-* Customize your preferences: Choose which categories of cookies you wish to allow, or update your preferences at any time.
+• Accept all cookies: Consent to the use of all optional cookies and tracking technologies.
+• Reject non-essential cookies: Only essential cookies and local storage will be used to provide necessary website functions.
+• Customize your preferences: Choose which categories of cookies you wish to allow, or update your preferences at any time.
 International Data Transfers
 Your personal information may be transferred to and processed in the United States, where our hosting and database providers operate. Any international transfers from the European Economic Area (EEA), the UK, or Switzerland are conducted in compliance with applicable data protection regulations, including the GDPR, using recognized legal safeguards such as Standard Contractual Clauses maintained by our providers.
 Children's Privacy
@@ -105,14 +294,15 @@ At Armory 360, we are committed to protecting the privacy of children and comply
 Age Requirements
 Our services are not intended for children under the age of 13 (or 16 where required by local law). We do not knowingly collect personal information from children under 13, and we do not offer features directed toward children. If you are under 13, please do not create an account or provide any personal information to us.
 Parental Rights and Deletion Requests
-Parents or legal guardians who believe their child under the age of 13 may have created an account or provided personal information to Armory 360 have the right to review and request the immediate deletion of that information. If you believe we have inadvertently collected personal information from a child under 13, please contact us immediately at Armory360Official@gmail.com, and we will promptly delete the account and associated records.
+Parents or legal guardians who believe their child under the age of 13 may have created an account or provided personal information to Armory 360 have the right to review and request the immediate deletion of that information. If you believe we have inadvertently collected personal information from a child under 13, please contact us immediately at
+, and we will promptly delete the account and associated records.
 Policy Updates and Changes
 We may update this privacy policy from time to time to reflect changes in legal requirements, industry standards, or our website features.
-* Notification Process: In the event of significant changes to our privacy policy that affect your rights or how we handle your personal information, we will provide notice through prominent means on our website or via email, and we will update the Effective Date at the top of this document.
-* Reviewing Changes: We encourage you to review this privacy policy periodically to stay informed about how we protect your personal information.
-* Opt-In Consent for Material Changes: For material changes to our privacy policy that require your consent under applicable data protection laws (such as GDPR), we will seek your explicit opt-in consent before implementing those changes.
+• Notification Process: In the event of significant changes to our privacy policy that affect your rights or how we handle your personal information, we will provide notice through prominent means on our website or via email, and we will update the Effective Date at the top of this document.
+• Reviewing Changes: We encourage you to review this privacy policy periodically to stay informed about how we protect your personal information.
+• Opt-In Consent for Material Changes: For material changes to our privacy policy that require your consent under applicable data protection laws (such as GDPR), we will seek your explicit opt-in consent before implementing those changes.
 Contact Us
 If you have any questions, requests, or concerns about this privacy policy or how your personal information is handled, please contact us at:
-* Email: Armory360Official@gmail.com
-* Website: armory360official.github.io/Armory360/
-________________
+• Email: Armory360Official@gmail.com
+• Website: armory360official.github.io/Armory360/
+© 2026 Armory 360 · Loadout Planner
