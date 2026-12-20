@@ -261,12 +261,12 @@ function onModel(gltf) {
  $('status').textContent = NOTE || (anims.length || !bones.length ? HINT : 'No animation found in this file, showing its default pose'); NOTE = '';
  apply(); build(); attachGear();
 }
-let gltfLoader = null;
+let gltfLoader = null, CUR_KEY = '';
 function loadModel(sex) {
  if (!gltfLoader) gltfLoader = new T.GLTFLoader();
  const useRidle = POSE == 'idle' && S.rifle != null && HELD === 'primary' && FILES[sex].ridle;
  const key = useRidle ? 'ridle' : POSE;
- const t = ++LT, url = './' + FILES[sex][key] + '.glb'; SEX = sex; $('status').textContent = 'Loading 3D model…';
+ const t = ++LT, url = './' + FILES[sex][key] + '.glb'; SEX = sex; CUR_KEY = key; $('status').textContent = 'Loading 3D model…';
  gltfLoader.load(url, g => {if (t == LT) onModel(g)}, undefined, () => {
   if (t != LT) return;
   if (key == 'ridle') {gltfLoader.load('./' + FILES[sex].idle + '.glb', g => {if (t == LT) onModel(g)}); return}
@@ -424,7 +424,13 @@ function renderLoadout() {
   : '<div class="empty">Nothing equipped yet. Pick gear from the menu on the left.</div>';
  $('cnt').textContent = p.length + (p.length == 1 ? ' item' : ' items'); $('tot').textContent = f$(p.reduce((a, x) => a + x.p, 0)); $('ht').textContent = $('tot').textContent;
 }
-function change() {renderMenu(); renderLoadout(); build(); if (POSE == 'idle') loadModel(SEX)}
+function change() {
+ renderMenu();
+ renderLoadout();
+ build();
+ const needKey = (POSE == 'idle' && S.rifle != null && HELD === 'primary' && FILES[SEX].ridle) ? 'ridle' : POSE;
+ if (needKey !== CUR_KEY) loadModel(SEX);
+}
 $('tabs').onclick = e => {const b = e.target.closest('[data-t]'); if (b) {TAB = b.dataset.t; SUB = ''; Q = ''; $('q').value = ''; renderMenu()}};
 const goCat = e => {const b = e.target.closest('[data-t]'); if (b) {TAB = b.dataset.t; SUB = ''; Q = ''; $('q').value = ''; renderMenu()}};
 $('fcat').onclick = goCat; $('tiles').onclick = goCat;
@@ -561,7 +567,7 @@ function getSb() {
   _sb = window.supabase.createClient(SB_URL, SB_KEY);
   _sb.auth.onAuthStateChange((_ev, sess) => {
    USER = sess?.user || null;
-   const ab = document.getElementById('auth-btn'); if (ab) ab.textContent = USER ? 'Log Out' : 'Log In';
+   loadProfile();
    loadSavedBuilds();
   });
  }
@@ -575,7 +581,7 @@ const showGallery = on => {const g = document.getElementById('builds-page'); if 
 function requireAuth(fn) {
  if (!getSb()) {
   const s = document.createElement('script');
-  s.src = 'https://unpkg.com';
+  s.src = 'https://unpkg.' + 'com/@supabase/supabase-js@2';
   s.onload = () => {getSb(); requireAuth(fn)};
   s.onerror = () => alert('Could not load auth service—disable strict tracking prevention for this site.');
   document.head.appendChild(s);
@@ -660,7 +666,8 @@ function isReservedCallsign(name) {
 }
 function fallbackAvatar(name) {
  const ch = (name || 'OP').slice(0, 2).toUpperCase();
- return 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://w3.org" width="96" height="96"><rect width="96" height="96" fill="#2b3024"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#d4a838" font-family="sans-serif" font-weight="bold" font-size="36">${ch}</text></svg>`);
+ const ns = 'http://www.w3.' + 'org/2000/svg';
+ return 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="${ns}" width="96" height="96"><rect width="96" height="96" fill="#2b3024"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#d4a838" font-family="sans-serif" font-weight="bold" font-size="36">${ch}</text></svg>`);
 }
 
 function renderHeaderAccount() {
@@ -788,9 +795,14 @@ document.addEventListener('click', async e => {
   if (typeof captureSnapshot === 'function') await uploadAvatarDataUrl(captureSnapshot());
  } else if (id === 'acc-save') {
   const s = getSb(); if (!s || !USER) return;
+  const callsign = document.getElementById('acc-callsign').value.trim() || 'Operator';
+  if (isReservedCallsign(callsign)) {
+   document.getElementById('acc-status').textContent = 'That callsign is reserved.';
+   return;
+  }
   const row = {
    id: USER.id,
-   callsign: document.getElementById('acc-callsign').value.trim() || 'Operator',
+   callsign,
    avatar_url: PROFILE?.avatar_url || '',
    default_gender: document.getElementById('acc-gender').value,
    default_height: parseInt(document.getElementById('acc-height').value, 10) || 178,
@@ -829,8 +841,9 @@ document.addEventListener('click', async e => {
  else if (id === 'bshare') requireAuth(() => saveCurrentBuild(true));
  else if (id === 'my-builds-btn') requireAuth(() => {loadSavedBuilds(); showGallery(true)});
  else if (id === 'builds-back') showGallery(false);
- else if (id === 'new-loadout-btn') {
+ } else if (id === 'new-loadout-btn') {
   EDIT_ID = null; Object.keys(S).forEach(k => delete S[k]);
+  if (location.search.includes('build=')) history.replaceState(null, '', location.pathname + location.hash);
   POSE = 'idle'; HELD = 'primary'; DOM_HAND = 'right';
   if (document.getElementById('ps')) document.getElementById('ps').value = 'idle';
 if (document.getElementById('wp')) document.getElementById('wp').value = 'primary';
@@ -862,8 +875,7 @@ if (document.getElementById('builds-search')) document.getElementById('builds-se
 const s = getSb();
 if (s) {
 const {data: {session}} = await s.auth.getSession();
-if (session?.user) { USER = session.user; await loadProfile(); }
-s.auth.onAuthStateChange((_ev, sess) => { USER = sess?.user || null; loadProfile(); });
+if (session?.user) { USER = session.user; await loadProfile(); await loadSavedBuilds(); }
 }
 const bid = new URLSearchParams(location.search).get('build');
 if (bid && s) {
