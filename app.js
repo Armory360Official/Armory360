@@ -841,7 +841,7 @@ document.addEventListener('click', async e => {
  else if (id === 'bshare') requireAuth(() => saveCurrentBuild(true));
  else if (id === 'my-builds-btn') requireAuth(() => {loadSavedBuilds(); showGallery(true)});
  else if (id === 'builds-back') showGallery(false);
- } else if (id === 'new-loadout-btn') {
+ else if (id === 'new-loadout-btn') {
   EDIT_ID = null; Object.keys(S).forEach(k => delete S[k]);
   if (location.search.includes('build=')) history.replaceState(null, '', location.pathname + location.hash);
   POSE = 'idle'; HELD = 'primary'; DOM_HAND = 'right';
