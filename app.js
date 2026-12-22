@@ -232,8 +232,8 @@ function onModel(gltf) {
  try {if (ok) addUnderwear(mdl, sz)} catch (err) {console.warn('Armory360: underwear skipped', err)}
  console.log('Armory360 model size (units):', sz.x.toFixed(3), sz.y.toFixed(3), sz.z.toFixed(3), 'scale:', MS, 'bones:', bones.length);
  wr.add(mdl); RIG = mdl;
- saved.forEach(([b, p, q, sc]) => {b.position.copy(p); b.quaternion.copy(q); b.scale.copy(sc)});
  const anims = gltf.animations || [];
+ if (anims.length) saved.forEach(([b, p, q, sc]) => {b.position.copy(p); b.quaternion.copy(q); b.scale.copy(sc)});
  if (anims.length) {
   const clip = anims.slice().sort((a, b) => b.tracks.length - a.tracks.length)[0].clone();
   clip.tracks = clip.tracks.filter(t => !/\.scale$/i.test(t.name));
