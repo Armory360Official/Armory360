@@ -258,7 +258,7 @@ function onModel(gltf) {
  const mi = man.matrixWorld.clone().invert();
  ['head', 'spine2', 'lefthand', 'righthand', 'lefthandmiddle1', 'righthandmiddle1', 'lefthandthumb1', 'righthandthumb1'].forEach(k => {if (BM[k]) RESTM[k] = mi.clone().multiply(BM[k].matrixWorld)});
  console.log('Armory360 gear bones found:', Object.keys(RESTM).join(', ') || 'none');
- $('status').textContent = NOTE || (anims.length || !bones.length ? HINT : 'No animation found in this file, showing its default pose'); NOTE = '';
+$('status').textContent = NOTE || HINT; NOTE = '';
  apply(); build(); attachGear();
 }
 let gltfLoader = null, CUR_KEY = '';
