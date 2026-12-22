@@ -175,7 +175,7 @@ const FILES = {
 let DOM_HAND = 'right', HELD = 'primary';
 if ($('hr')) $('hr').onclick = () => {DOM_HAND = 'right'; $('hr').classList.add('on'); $('hl').classList.remove('on'); attachGear()};
 if ($('hl')) $('hl').onclick = () => {DOM_HAND = 'left'; $('hl').classList.add('on'); $('hr').classList.remove('on'); attachGear()};
-if ($('wp')) $('wp').onchange = e => {HELD = e.target.value; build(); attachGear(); if (POSE == 'idle') loadModel(SEX)};
+if ($('wp')) $('wp').onchange = e => {HELD = e.target.value; change(); attachGear()};
 const bname = n => strip(n).replace(/.*mixamorig\d*/, '').replace(/_\d+$/, '');
 function chainLen(mdl) {
  mdl.updateMatrixWorld(true); const inv = mdl.matrixWorld.clone().invert(), p = k => BM[k] ? BM[k].getWorldPosition(V(0,0,0)).applyMatrix4(inv) : null; let L = 0;
@@ -264,7 +264,8 @@ function onModel(gltf) {
 let gltfLoader = null, CUR_KEY = '';
 function loadModel(sex) {
  if (!gltfLoader) gltfLoader = new T.GLTFLoader();
- const useRidle = POSE == 'idle' && S.rifle != null && HELD === 'primary' && FILES[sex].ridle;
+const hasWeapon = HELD !== 'none' && (HELD !== 'primary' || S.rifle != null);
+const useRidle = POSE == 'idle' && hasWeapon && FILES[sex].ridle;
  const key = useRidle ? 'ridle' : POSE;
  const t = ++LT, url = './' + FILES[sex][key] + '.glb'; SEX = sex; CUR_KEY = key; $('status').textContent = 'Loading 3D model…';
  gltfLoader.load(url, g => {if (t == LT) onModel(g)}, undefined, () => {
