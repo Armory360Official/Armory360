@@ -192,7 +192,11 @@ function attachGear() {
  put(cg, 'spine2', comp(cc.clone().sub(ch.clone().multiplyScalar(GS)), I, GS));
  RGRP.visible = HELD !== 'none';
  const isRifle = HELD === 'primary';
- const handSide = isRifle ? (DOM_HAND === 'right' ? 'left' : 'right') : DOM_HAND;
+ const handSide = isRifle ? 'right' : (DOM_HAND === 'left' ? 'right' : DOM_HAND);
+ if (typeof man !== 'undefined' && man) {
+  man.scale.x = DOM_HAND === 'left' ? -1 : 1;
+  man.traverse(o => {if (o.isMesh && o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.side = T.DoubleSide)});
+ }
  const hKey = handSide + 'hand', mKey = handSide + 'handmiddle1', tKey = handSide + 'handthumb1';
  const rh = P(hKey), mid = P(mKey), th = P(tKey);
  let f = V(handSide === 'right' ? -1 : 1, 0, 0), t = V(0, 0, 1), hp = V(handSide === 'right' ? -.4 : .4, 1.45, 0);
