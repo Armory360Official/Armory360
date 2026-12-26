@@ -4,11 +4,28 @@ import re
 import time
 from urllib.parse import urljoin
 from bs4 import BeautifulSoup
-from playwright.sync_api import sync_playwright
 
 CATALOG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "catalog.json")
 BASE_URL = "https://evike.com"
+import base64
+import requests
 
+ZYTE_API_URL = "https://api.zyte.com/v1/extract"
+ZYTE_API_KEY = os.environ.get("ZYTE_API_KEY")  # set in GitHub Actions secret
+
+def fetch_html(url: str) -> str:
+    if not ZYTE_API_KEY:
+        raise RuntimeError("Missing ZYTE_API_KEY env var")
+    auth = base64.b64encode(f"{ZYTE_API_KEY}:".encode()).decode()
+    r = requests.post(
+        ZYTE_API_URL,
+        headers={"Authorization": f"Basic {auth}", "Content-Type": "application/json"},
+        json={"url": url, "browserHtml": True},
+        timeout=90,
+    )
+    r.raise_for_status()
+    return r.json()["browserHtml"]
+    
 CATEGORIES = {
     "1": {"k": "rifle", "l": "Airsoft Guns", "url": "https://evike.com/shop/21/"},
     "2": {"k": "parts", "l": "Parts & Accessories", "url": "https://evike.com/shop/28/"},
@@ -27,6 +44,63 @@ def save_catalog(data):
         json.dump(data, f, indent=2)
 
 def scrape_category(start_url, max_pages=3):
+    found = {}
+
+    for page_num in range(1, max_pages + 1):
+        url = f"{start_url}?page={page_num}"
+        print(f"Fetching category page {page_num}: {url}")
+
+        html = fetch_html(url)
+        soup = BeautifulSoup(html, "html.parser")
+        links = soup.select("a[href*='/products/']")
+        new_on_page = 0
+
+        for a in links:
+            href = a.get("href", "")
+            parts = [part for part in href.split("/") if part]
+            if "products" not in parts:
+                continue
+            idx = parts.index("products")
+            if idx + 1 >= len(parts) or not parts[idx + 1].isdigit():
+                continue
+
+            prod_id = int(parts[idx + 1])
+            name = a.get_text(" ", strip=True)
+            if not name or len(name) < 4 or prod_id in found:
+                continue
+
+            price = 0.0
+            img_url = ""
+            card = a.find_parent(["div", "li", "article", "tr"])
+            if card:
+                m = re.search(r"\$\s*([\d,]+\.\d{2})", card.get_text(" ", strip=True))
+                if m:
+                    price = float(m.group(1).replace(",", ""))
+                img = card.find("img")
+                if img:
+                    src = img.get("data-src") or img.get("src") or ""
+                    if src and "blank" not in src.lower():
+                        img_url = urljoin(BASE_URL, src)
+
+            item = {
+                "id": prod_id,
+                "n": name,
+                "p": price,
+                "c": "#2b2e2a",
+                "url": f"{BASE_URL}/products/{prod_id}/",
+            }
+            if img_url:
+                item["image"] = img_url
+
+            found[prod_id] = item
+            new_on_page += 1
+
+        print(f"  Found {new_on_page} products on page {page_num}.")
+        if new_on_page == 0:
+            break
+        time.sleep(1.0)
+
+    return found
     found = {}
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=False)
