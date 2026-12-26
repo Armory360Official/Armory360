@@ -127,7 +127,6 @@ print("Found /products/ links:", html.count("/products/"))
 
 soup = BeautifulSoup(html, "html.parser")
 links = soup.select("a[href*='/products/']")
-        if not html:
             print("  No HTML returned.")
             break
 
