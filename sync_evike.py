@@ -122,13 +122,8 @@ def scrape_category(start_url, max_pages=3):
 
         html = fetch_html(url)
 
-print("HTML length:", len(html))
-print("Found /products/ links:", html.count("/products/"))
-
-soup = BeautifulSoup(html, "html.parser")
-links = soup.select("a[href*='/products/']")
-            print("  No HTML returned.")
-            break
+        print("HTML length:", len(html))
+        print("Found /products/ links:", html.count("/products/"))
 
         soup = BeautifulSoup(html, "html.parser")
         links = soup.select("a[href*='/products/']")
