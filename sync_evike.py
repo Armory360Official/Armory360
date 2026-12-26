@@ -1,21 +1,50 @@
+import base64
 import json
 import os
 import re
 import time
 from urllib.parse import urljoin
+
+import requests
 from bs4 import BeautifulSoup
+
+# ----------------------------
+# Settings you can edit
+# ----------------------------
 
 CATALOG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "catalog.json")
 BASE_URL = "https://evike.com"
-import base64
-import requests
 
+# Which categories to sync daily (keys from CATEGORIES below)
+# Example: Weapons + Tactical/Apparel
+CATEGORY_KEYS_TO_SYNC = ["1", "3"]
+
+# How many category pages to scan per category
+MAX_PAGES_PER_CATEGORY = 3
+
+# Small delay between product detail fetches (be nice, avoid bursts)
+DETAIL_FETCH_DELAY_SEC = 0.5
+
+CATEGORIES = {
+    "1": {"k": "rifle", "l": "Airsoft Guns", "url": "https://evike.com/shop/21/"},
+    "2": {"k": "parts", "l": "Parts & Accessories", "url": "https://evike.com/shop/28/"},
+    "3": {"k": "tactical", "l": "Tactical & Apparel", "url": "https://evike.com/shop/30/"},
+}
+
+# Zyte API
 ZYTE_API_URL = "https://api.zyte.com/v1/extract"
 ZYTE_API_KEY = os.environ.get("ZYTE_API_KEY")  # set in GitHub Actions secret
 
+
+# ----------------------------
+# Helpers
+# ----------------------------
+
 def fetch_html(url: str) -> str:
+    """Download rendered HTML using Zyte API."""
     if not ZYTE_API_KEY:
-        raise RuntimeError("Missing ZYTE_API_KEY env var")
+        raise RuntimeError("Missing ZYTE_API_KEY environment variable (set it in GitHub Actions secrets).")
+
     auth = base64.b64encode(f"{ZYTE_API_KEY}:".encode()).decode()
     r = requests.post(
         ZYTE_API_URL,
@@ -24,13 +53,9 @@ def fetch_html(url: str) -> str:
         timeout=90,
     )
     r.raise_for_status()
-    return r.json()["browserHtml"]
-    
-CATEGORIES = {
-    "1": {"k": "rifle", "l": "Airsoft Guns", "url": "https://evike.com/shop/21/"},
-    "2": {"k": "parts", "l": "Parts & Accessories", "url": "https://evike.com/shop/28/"},
-    "3": {"k": "tactical", "l": "Tactical & Apparel", "url": "https://evike.com/shop/30/"},
-}
+    data = r.json()
+    return data.get("browserHtml") or ""
+
 
 def load_catalog():
     if os.path.exists(CATALOG_FILE):
@@ -39,11 +64,56 @@ def load_catalog():
             return data if isinstance(data, list) else data.get("categories", [])
     return []
 
+
 def save_catalog(data):
     with open(CATALOG_FILE, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2)
+        json.dump(data, f, indent=2, ensure_ascii=False)
+
+
+def _extract_jsonld_objects(soup: BeautifulSoup):
+    """Return a list of dict/list objects decoded from JSON-LD scripts."""
+    objs = []
+    for tag in soup.select("script[type='application/ld+json']"):
+        txt = (tag.string or "").strip()
+        if not txt:
+            continue
+        try:
+            loaded = json.loads(txt)
+            objs.append(loaded)
+        except Exception:
+            # Some pages include invalid JSON-LD; ignore
+            continue
+    return objs
+
+
+def _walk_json(obj):
+    """Yield dict nodes when walking arbitrarily nested JSON."""
+    if isinstance(obj, dict):
+        yield obj
+        for v in obj.values():
+            yield from _walk_json(v)
+    elif isinstance(obj, list):
+        for it in obj:
+            yield from _walk_json(it)
+
+
+def _normalize_stock(value: str | None) -> str | None:
+    if not value:
+        return None
+    v = value.strip().lower()
+    if "instock" in v or "in stock" in v:
+        return "In Stock"
+    if "outofstock" in v or "out of stock" in v:
+        return "Out of Stock"
+    return None
+
+
+# ----------------------------
+# Scrapers
+# ----------------------------
 
 def scrape_category(start_url, max_pages=3):
+    """Scan category listing pages and return {prod_id: basic_item}."""
     found = {}
 
     for page_num in range(1, max_pages + 1):
@@ -51,6 +121,10 @@ def scrape_category(start_url, max_pages=3):
         print(f"Fetching category page {page_num}: {url}")
 
         html = fetch_html(url)
+        if not html:
+            print("  No HTML returned.")
+            break
+
         soup = BeautifulSoup(html, "html.parser")
         links = soup.select("a[href*='/products/']")
         new_on_page = 0
@@ -98,123 +172,52 @@ def scrape_category(start_url, max_pages=3):
         print(f"  Found {new_on_page} products on page {page_num}.")
         if new_on_page == 0:
             break
+
         time.sleep(1.0)
 
     return found
-    found = {}
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=False)
-        context = browser.new_context(viewport={"width": 1366, "height": 900})
-        page = context.new_page()
 
-        for page_num in range(1, max_pages + 1):
-            url = f"{start_url}?page={page_num}"
-            print(f"Opening page {page_num} in browser: {url}")
-            page.goto(url, wait_until="domcontentloaded", timeout=45000)
-            page.wait_for_timeout(4000)  # allow Cloudflare check & products to render
 
-            html = page.content()
-            soup = BeautifulSoup(html, "html.parser")
-            links = soup.select("a[href*='/products/']")
-            new_on_page = 0
+def scrape_product_details(product_url: str) -> dict:
+    """Fetch a product page and extract stock/photos/description/details (+ price if found)."""
+    html = fetch_html(product_url)
+    soup = BeautifulSoup(html, "html.parser")
 
-            for a in links:
-                href = a.get("href", "")
-                parts = [part for part in href.split("/") if part]
-                if "products" not in parts:
-                    continue
-                idx = parts.index("products")
-                if idx + 1 >= len(parts) or not parts[idx + 1].isdigit():
-                    continue
+    out = {
+        "stock": None,        # "In Stock" / "Out of Stock"
+        "photos": [],         # list[str]
+        "description": None,  # str
+        "details": {},        # dict[str,str]
+        "p": None,            # optional float (overwrite if found)
+    }
 
-                prod_id = int(parts[idx + 1])
-                name = a.get_text(" ", strip=True)
-                if not name or len(name) < 4 or prod_id in found:
-                    continue
+    # 1) Try JSON-LD (most reliable when present)
+    jsonlds = _extract_jsonld_objects(soup)
+    for root in jsonlds:
+        for node in _walk_json(root):
+            # Product node often has @type: Product
+            t = node.get("@type")
+            if isinstance(t, list):
+                is_product = any(str(x).lower() == "product" for x in t)
+            else:
+                is_product = str(t).lower() == "product"
 
-                price = 0.0
-                img_url = ""
-                card = a.find_parent(["div", "li", "article", "tr"])
-                if card:
-                    m = re.search(r"\$\s*([\d,]+\.\d{2})", card.get_text(" ", strip=True))
-                    if m:
-                        price = float(m.group(1).replace(",", ""))
-                    img = card.find("img")
-                    if img:
-                        src = img.get("data-src") or img.get("src") or ""
-                        if src and "blank" not in src.lower():
-                            img_url = urljoin(BASE_URL, src)
+            if not is_product:
+                continue
 
-                item = {
-                    "id": prod_id,
-                    "n": name,
-                    "p": price,
-                    "c": "#2b2e2a",
-                    "url": f"{BASE_URL}/products/{prod_id}/",
-                }
-                if img_url:
-                    item["image"] = img_url
+            # Description
+            if not out["description"] and isinstance(node.get("description"), str):
+                out["description"] = node["description"].strip()
 
-                found[prod_id] = item
-                new_on_page += 1
+            # Images
+            img = node.get("image")
+            if isinstance(img, str):
+                out["photos"].append(img)
+            elif isinstance(img, list):
+                out["photos"].extend([x for x in img if isinstance(x, str)])
 
-            print(f"  Found {new_on_page} products on page {page_num}.")
-            if new_on_page == 0:
-                break
-            time.sleep(2.0)
-
-        browser.close()
-    return found
-
-def main():
-    print("\n=== Armory 360 Evike Catalog Sync (Browser Mode) ===")
-    for num, info in CATEGORIES.items():
-        print(f"  {num}: {info['l']}")
-    choice = input("\nPick a category to sync (1, 2, or 3): ").strip()
-
-    if choice not in CATEGORIES:
-        print("Invalid choice.")
-        return
-
-    cat = CATEGORIES[choice]
-    pages_in = input("How many pages to scan? (Enter 3 to test): ").strip()
-    max_pages = int(pages_in) if pages_in.isdigit() and int(pages_in) > 0 else 3
-
-    live_items = scrape_category(cat["url"], max_pages=max_pages)
-    if not live_items:
-        print("\n0 items returned. Existing catalog untouched.")
-        return
-
-    catalog = load_catalog()
-    existing = next((c for c in catalog if c.get("k") == cat["k"]), None)
-    old_map = {item["id"]: item for item in existing["i"]} if existing else {}
-
-    merged = []
-    added = 0
-    for prod_id, fresh in live_items.items():
-        if prod_id in old_map:
-            kept = old_map[prod_id]
-            kept["n"] = fresh["n"]
-            if fresh["p"] > 0:
-                kept["p"] = fresh["p"]
-            if fresh.get("image") and not kept.get("image"):
-                kept["image"] = fresh["image"]
-            merged.append(kept)
-        else:
-            merged.append(fresh)
-            added += 1
-
-    removed = len(set(old_map.keys()) - set(live_items.keys()))
-
-    if existing:
-        existing["i"] = merged
-    else:
-        catalog.append({"k": cat["k"], "l": cat["l"], "i": merged})
-
-    save_catalog(catalog)
-    print(f"\nDone syncing {cat['l']}!")
-    print(f"  Active items: {len(merged)} | Newly added: {added} | Removed: {removed}")
-    print(f"  Saved to: {CATALOG_FILE}")
-
-if __name__ == "__main__":
-    main()
+            # Offers (price + availability)
+            offers = node.get("offers")
+            for offers_node in _walk_json(offers):
+                avail = offers_node.get("availability")
+                s
