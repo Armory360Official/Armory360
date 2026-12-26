@@ -121,6 +121,12 @@ def scrape_category(start_url, max_pages=3):
         print(f"Fetching category page {page_num}: {url}")
 
         html = fetch_html(url)
+
+print("HTML length:", len(html))
+print("Found /products/ links:", html.count("/products/"))
+
+soup = BeautifulSoup(html, "html.parser")
+links = soup.select("a[href*='/products/']")
         if not html:
             print("  No HTML returned.")
             break
@@ -140,6 +146,10 @@ def scrape_category(start_url, max_pages=3):
 
             prod_id = int(parts[idx + 1])
             name = a.get_text(" ", strip=True)
+            # Skip non-product / category-like links that sometimes appear in grids
+bad_names = {"airsoft rpgs"}
+if name.strip().lower() in bad_names:
+    continue
             if not name or len(name) < 4 or prod_id in found:
                 continue
 
