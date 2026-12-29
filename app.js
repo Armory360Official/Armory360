@@ -394,7 +394,7 @@ $('dbg').onclick = async () => {const t = LOGS.join('\n'); try {await navigator.
 $('rv').onclick = () => {home(); ytg = 0; place()};
 (function loop() {
  requestAnimationFrame(loop);
-{const dt = clk.getDelta(); if (MIX && playing) MIX.update(dt); if (BM.lefthand && BM.leftforearm) {const e = new T.Euler().setFromQuaternion(BM.lefthand.quaternion, 'YXZ'); if (Math.abs(e.y) > 0.7) {const tw = e.y > 0 ? e.y - Math.PI : e.y + Math.PI; BM.leftforearm.rotateY(tw * 0.55); e.y = tw * 0.45; BM.lefthand.quaternion.setFromEuler(e)}}}
+{const dt = clk.getDelta(); if (MIX && playing) {MIX.update(dt); if (BM.lefthand && BM.leftforearm) {const e = new T.Euler().setFromQuaternion(BM.lefthand.quaternion, 'YXZ'); const tw = e.y; BM.leftforearm.rotateY(tw * 0.65); e.y = tw * 0.35; BM.lefthand.quaternion.setFromEuler(e)}}}
  if (!ptr.size) {
   if (ytg !== null) {let d = ytg - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); yaw += d * .12; pitch += (.05 - pitch) * .12; if (Math.abs(d) < .002) ytg = null; place()}
   else if (auto) {yaw -= .006; place()}
