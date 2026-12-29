@@ -3,48 +3,35 @@ import json
 import os
 import re
 import time
-from urllib.parse import urljoin
+from collections import deque
+from urllib.parse import urljoin, urlparse, urldefrag
 
 import requests
 from bs4 import BeautifulSoup
 
-# ----------------------------
-# Config
-# ----------------------------
+BASE_DOMAIN = "evike.com"
 BASE_URL = "https://evike.com"
+
 CATALOG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "catalog.json")
 
 ZYTE_API_URL = "https://api.zyte.com/v1/extract"
-ZYTE_API_KEY = os.environ.get("ZYTE_API_KEY")  # set in GitHub Actions secret
+ZYTE_API_KEY = os.environ.get("ZYTE_API_KEY")
 
-MAX_PAGES_PER_CATEGORY = int(os.environ.get("MAX_PAGES_PER_CATEGORY", "3"))
-SLEEP_BETWEEN_PAGES_SECONDS = float(os.environ.get("SLEEP_BETWEEN_PAGES_SECONDS", "1.0"))
-
-# Put ONLY the category pages that list products (pages that contain /products/<id>/ links).
-# Replace the URLs below with the exact Evike category/subcategory URLs you want.
-CATEGORIES_TO_SYNC = [
-    # Weapons (examples - replace with your exact product-listing pages)
-    {"k": "airsoft_guns", "l": "Airsoft Guns", "url": "PASTE_AIRSOFT_GUNS_PRODUCT_LISTING_URL_HERE"},
-    {"k": "grenades", "l": "Grenades", "url": "PASTE_GRENADES_PRODUCT_LISTING_URL_HERE"},
-    {"k": "knives", "l": "Knives", "url": "PASTE_KNIVES_PRODUCT_LISTING_URL_HERE"},
-
-    # Tactical apparel subsets (examples - replace with your exact product-listing pages)
-    {"k": "masks", "l": "Masks", "url": "PASTE_MASKS_PRODUCT_LISTING_URL_HERE"},
-    {"k": "chest_rigs", "l": "Chest Rigs", "url": "PASTE_CHEST_RIGS_PRODUCT_LISTING_URL_HERE"},
-    {"k": "belts", "l": "Belts", "url": "PASTE_BELTS_PRODUCT_LISTING_URL_HERE"},
+# Start from only the TOP category pages; the crawler discovers subpages automatically.
+SEEDS = [
+    {"k": "weapons", "l": "Weapons / Airsoft Guns", "url": "https://evike.com/shop/21/"},
+    {"k": "tactical", "l": "Tactical / Apparel", "url": "https://evike.com/shop/30/"},
 ]
 
-# If Evike pages sometimes show non-product labels you want to ignore, add them here:
-BAD_NAMES = {
-    "airsoft rpgs",
-}
+# Safety limits so you don't accidentally crawl forever.
+MAX_LIST_PAGES_PER_CATEGORY = int(os.environ.get("MAX_LIST_PAGES_PER_CATEGORY", "400"))
+MAX_PRODUCTS_PER_CATEGORY = int(os.environ.get("MAX_PRODUCTS_PER_CATEGORY", "20000"))
+SLEEP_SECONDS = float(os.environ.get("SLEEP_SECONDS", "0.2"))
 
-# ----------------------------
-# Zyte API fetch
-# ----------------------------
+
 def fetch_html(url: str) -> str:
     if not ZYTE_API_KEY:
-        raise RuntimeError("Missing ZYTE_API_KEY env var (add it as a GitHub Actions secret).")
+        raise RuntimeError("Missing ZYTE_API_KEY env var")
 
     auth = base64.b64encode(f"{ZYTE_API_KEY}:".encode("utf-8")).decode("utf-8")
     r = requests.post(
@@ -54,164 +41,132 @@ def fetch_html(url: str) -> str:
         timeout=90,
     )
     r.raise_for_status()
-    data = r.json()
-    return data.get("browserHtml") or ""
+    return (r.json().get("browserHtml") or "")
 
 
-# ----------------------------
-# Catalog read/write
-# ----------------------------
-def load_catalog():
-    if os.path.exists(CATALOG_FILE):
-        with open(CATALOG_FILE, "r", encoding="utf-8") as f:
-            data = json.load(f)
-            # Your catalog.json is a list at the top level (like you pasted)
-            if isinstance(data, list):
-                return data
-            # If it was ever stored as an object, still handle it
-            if isinstance(data, dict) and isinstance(data.get("categories"), list):
-                return data["categories"]
-    return []
-
-def save_catalog(categories_list):
-    with open(CATALOG_FILE, "w", encoding="utf-8") as f:
-        json.dump(categories_list, f, indent=2, ensure_ascii=False)
+def same_site(url: str) -> bool:
+    try:
+        host = urlparse(url).netloc.lower()
+    except Exception:
+        return False
+    return host == BASE_DOMAIN or host.endswith("." + BASE_DOMAIN)
 
 
-# ----------------------------
-# Scraping
-# ----------------------------
-def scrape_category(start_url, max_pages=3):
+def normalize_url(url: str) -> str:
+    # Make absolute, drop fragments
+    abs_url = urljoin(BASE_URL, url)
+    abs_url, _frag = urldefrag(abs_url)
+    return abs_url
+
+
+def is_shop_page(url: str) -> bool:
+    # Evike category/subcategory listing pages tend to be /shop/<...>/
+    path = urlparse(url).path.lower()
+    return path.startswith("/shop/")
+
+
+def extract_links(soup: BeautifulSoup) -> list[str]:
+    out = []
+    for a in soup.select("a[href]"):
+        href = a.get("href")
+        if not href:
+            continue
+        u = normalize_url(href)
+        if same_site(u):
+            out.append(u)
+    return out
+
+
+def extract_product_ids_and_urls(soup: BeautifulSoup) -> dict[int, str]:
     found = {}
-
-    for page_num in range(1, max_pages + 1):
-        url = f"{start_url}?page={page_num}"
-        print(f"Fetching category page {page_num}: {url}")
-
-        html = fetch_html(url)
-        print("  HTML length:", len(html))
-        print("  Found /products/ links:", html.count("/products/"))
-
-        if not html:
-            print("  Empty HTML returned; stopping this category.")
-            break
-
-        soup = BeautifulSoup(html, "html.parser")
-        links = soup.select("a[href*='/products/']")
-        new_on_page = 0
-
-        for a in links:
-            href = a.get("href", "")
-            parts = [part for part in href.split("/") if part]
-            if "products" not in parts:
-                continue
-            idx = parts.index("products")
-            if idx + 1 >= len(parts) or not parts[idx + 1].isdigit():
-                continue
-
-            prod_id = int(parts[idx + 1])
-
-            name = a.get_text(" ", strip=True)
-            if not name or len(name) < 4:
-                continue
-            if name.strip().lower() in BAD_NAMES:
-                continue
-            if prod_id in found:
-                continue
-
-            price = 0.0
-            img_url = ""
-
-            card = a.find_parent(["div", "li", "article", "tr"])
-            if card:
-                m = re.search(r"\$\s*([\d,]+\.\d{2})", card.get_text(" ", strip=True))
-                if m:
-                    price = float(m.group(1).replace(",", ""))
-
-                img = card.find("img")
-                if img:
-                    src = img.get("data-src") or img.get("src") or ""
-                    if src and "blank" not in src.lower():
-                        img_url = urljoin(BASE_URL, src)
-
-            item = {
-                "id": prod_id,
-                "n": name,
-                "p": price,
-                "c": "#2b2e2a",
-                "url": f"{BASE_URL}/products/{prod_id}/",
-            }
-            if img_url:
-                item["image"] = img_url
-
-            found[prod_id] = item
-            new_on_page += 1
-
-        print(f"  New products found on page {page_num}: {new_on_page}")
-        if new_on_page == 0:
-            break
-
-        time.sleep(SLEEP_BETWEEN_PAGES_SECONDS)
-
+    for a in soup.select("a[href*='/products/']"):
+        href = a.get("href") or ""
+        u = normalize_url(href)
+        parts = [p for p in urlparse(u).path.split("/") if p]
+        if "products" in parts:
+            i = parts.index("products")
+            if i + 1 < len(parts) and parts[i + 1].isdigit():
+                pid = int(parts[i + 1])
+                found[pid] = f"{BASE_URL}/products/{pid}/"
     return found
 
 
-# ----------------------------
-# Main (non-interactive)
-# ----------------------------
-def main():
-    print("\n=== Evike Catalog Sync (Zyte API, Auto) ===")
+def pick_stock_text(obj) -> str | None:
+    """
+    Convert schema.org availability into "In Stock"/"Out of Stock" if possible.
+    """
+    if not obj:
+        return None
+    s = str(obj).lower()
+    if "instock" in s:
+        return "In Stock"
+    if "outofstock" in s:
+        return "Out of Stock"
+    return None
 
-    # Refuse to run if placeholders weren't replaced
-    for cat in CATEGORIES_TO_SYNC:
-        if not cat["url"].startswith("http"):
-            raise RuntimeError(
-                f"CATEGORIES_TO_SYNC has a placeholder URL for '{cat['l']}'. "
-                f"Edit sync_evike.py and paste the real Evike category URL."
-            )
 
-    catalog = load_catalog()
-
-    for cat in CATEGORIES_TO_SYNC:
-        print(f"\n--- Syncing category: {cat['l']} ---")
-        live_items = scrape_category(cat["url"], max_pages=MAX_PAGES_PER_CATEGORY)
-
-        if not live_items:
-            print("  0 items returned; leaving this category as-is.")
+def first_jsonld_product(soup: BeautifulSoup) -> dict | None:
+    scripts = soup.select("script[type='application/ld+json']")
+    for sc in scripts:
+        txt = sc.get_text(strip=True)
+        if not txt:
+            continue
+        try:
+            data = json.loads(txt)
+        except Exception:
             continue
 
-        existing = next((c for c in catalog if c.get("k") == cat["k"]), None)
-        old_map = {item["id"]: item for item in (existing.get("i", []) if existing else [])}
-
-        merged = []
-        added = 0
-
-        for prod_id, fresh in live_items.items():
-            if prod_id in old_map:
-                kept = old_map[prod_id]
-                kept["n"] = fresh["n"]
-                if fresh["p"] > 0:
-                    kept["p"] = fresh["p"]
-                if fresh.get("image"):
-                    kept["image"] = fresh["image"]
-                merged.append(kept)
+        # JSON-LD can be dict or list; and may contain @graph
+        candidates = []
+        if isinstance(data, dict):
+            if "@graph" in data and isinstance(data["@graph"], list):
+                candidates.extend(data["@graph"])
             else:
-                merged.append(fresh)
-                added += 1
+                candidates.append(data)
+        elif isinstance(data, list):
+            candidates.extend(data)
 
-        removed = len(set(old_map.keys()) - set(live_items.keys()))
-
-        if existing:
-            existing["l"] = cat["l"]
-            existing["i"] = merged
-        else:
-            catalog.append({"k": cat["k"], "l": cat["l"], "i": merged})
-
-        save_catalog(catalog)
-        print(f"  Active items: {len(merged)} | Added: {added} | Removed: {removed}")
-
-    print(f"\nAll done. Saved: {CATALOG_FILE}")
+        for c in candidates:
+            if isinstance(c, dict) and str(c.get("@type", "")).lower() == "product":
+                return c
+    return None
 
 
-if __name__ == "__main__":
-    main()
+def scrape_product(product_url: str) -> dict:
+    html = fetch_html(product_url)
+    soup = BeautifulSoup(html, "html.parser")
+
+    item = {}
+
+    # Prefer JSON-LD (more stable than page selectors)
+    prod = first_jsonld_product(soup)
+    if prod:
+        item["n"] = prod.get("name")
+        item["description"] = prod.get("description")
+        imgs = prod.get("image")
+        if isinstance(imgs, str):
+            item["photos"] = [imgs]
+        elif isinstance(imgs, list):
+            item["photos"] = [x for x in imgs if isinstance(x, str)]
+
+        offers = prod.get("offers")
+        if isinstance(offers, dict):
+            # price
+            price = offers.get("price")
+            try:
+                item["p"] = float(price)
+            except Exception:
+                pass
+            # availability -> stock
+            stock = pick_stock_text(offers.get("availability"))
+            if stock:
+                item["stock"] = stock
+
+    # Fallbacks if JSON-LD was missing/incomplete
+    if "n" not in item or not item.get("n"):
+        h1 = soup.select_one("h1")
+        if h1:
+            item["n"] = h1.get_text(" ", strip=True)
+
+    # Fallback stock detection by text (best-effort)
+    if not item.get("stock"
