@@ -9,43 +9,44 @@ import requests
 from bs4 import BeautifulSoup
 
 # ----------------------------
-# Settings you can edit
+# Config
 # ----------------------------
-
-CATALOG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "catalog.json")
 BASE_URL = "https://evike.com"
+CATALOG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "catalog.json")
 
-# Which categories to sync daily (keys from CATEGORIES below)
-# Example: Weapons + Tactical/Apparel
-CATEGORY_KEYS_TO_SYNC = ["1", "3"]
-
-# How many category pages to scan per category
-MAX_PAGES_PER_CATEGORY = 3
-
-# Small delay between product detail fetches (be nice, avoid bursts)
-DETAIL_FETCH_DELAY_SEC = 0.5
-
-CATEGORIES = {
-    "1": {"k": "rifle", "l": "Airsoft Guns", "url": "https://evike.com/shop/21/"},
-    "2": {"k": "parts", "l": "Parts & Accessories", "url": "https://evike.com/shop/28/"},
-    "3": {"k": "tactical", "l": "Tactical & Apparel", "url": "https://evike.com/shop/30/"},
-}
-
-# Zyte API
 ZYTE_API_URL = "https://api.zyte.com/v1/extract"
 ZYTE_API_KEY = os.environ.get("ZYTE_API_KEY")  # set in GitHub Actions secret
 
+MAX_PAGES_PER_CATEGORY = int(os.environ.get("MAX_PAGES_PER_CATEGORY", "3"))
+SLEEP_BETWEEN_PAGES_SECONDS = float(os.environ.get("SLEEP_BETWEEN_PAGES_SECONDS", "1.0"))
+
+# Put ONLY the category pages that list products (pages that contain /products/<id>/ links).
+# Replace the URLs below with the exact Evike category/subcategory URLs you want.
+CATEGORIES_TO_SYNC = [
+    # Weapons (examples - replace with your exact product-listing pages)
+    {"k": "airsoft_guns", "l": "Airsoft Guns", "url": "PASTE_AIRSOFT_GUNS_PRODUCT_LISTING_URL_HERE"},
+    {"k": "grenades", "l": "Grenades", "url": "PASTE_GRENADES_PRODUCT_LISTING_URL_HERE"},
+    {"k": "knives", "l": "Knives", "url": "PASTE_KNIVES_PRODUCT_LISTING_URL_HERE"},
+
+    # Tactical apparel subsets (examples - replace with your exact product-listing pages)
+    {"k": "masks", "l": "Masks", "url": "PASTE_MASKS_PRODUCT_LISTING_URL_HERE"},
+    {"k": "chest_rigs", "l": "Chest Rigs", "url": "PASTE_CHEST_RIGS_PRODUCT_LISTING_URL_HERE"},
+    {"k": "belts", "l": "Belts", "url": "PASTE_BELTS_PRODUCT_LISTING_URL_HERE"},
+]
+
+# If Evike pages sometimes show non-product labels you want to ignore, add them here:
+BAD_NAMES = {
+    "airsoft rpgs",
+}
 
 # ----------------------------
-# Helpers
+# Zyte API fetch
 # ----------------------------
-
 def fetch_html(url: str) -> str:
-    """Download rendered HTML using Zyte API."""
     if not ZYTE_API_KEY:
-        raise RuntimeError("Missing ZYTE_API_KEY environment variable (set it in GitHub Actions secrets).")
+        raise RuntimeError("Missing ZYTE_API_KEY env var (add it as a GitHub Actions secret).")
 
-    auth = base64.b64encode(f"{ZYTE_API_KEY}:".encode()).decode()
+    auth = base64.b64encode(f"{ZYTE_API_KEY}:".encode("utf-8")).decode("utf-8")
     r = requests.post(
         ZYTE_API_URL,
         headers={"Authorization": f"Basic {auth}", "Content-Type": "application/json"},
@@ -57,63 +58,30 @@ def fetch_html(url: str) -> str:
     return data.get("browserHtml") or ""
 
 
+# ----------------------------
+# Catalog read/write
+# ----------------------------
 def load_catalog():
     if os.path.exists(CATALOG_FILE):
         with open(CATALOG_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
-            return data if isinstance(data, list) else data.get("categories", [])
+            # Your catalog.json is a list at the top level (like you pasted)
+            if isinstance(data, list):
+                return data
+            # If it was ever stored as an object, still handle it
+            if isinstance(data, dict) and isinstance(data.get("categories"), list):
+                return data["categories"]
     return []
 
-
-def save_catalog(data):
+def save_catalog(categories_list):
     with open(CATALOG_FILE, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
-
-
-def _extract_jsonld_objects(soup: BeautifulSoup):
-    """Return a list of dict/list objects decoded from JSON-LD scripts."""
-    objs = []
-    for tag in soup.select("script[type='application/ld+json']"):
-        txt = (tag.string or "").strip()
-        if not txt:
-            continue
-        try:
-            loaded = json.loads(txt)
-            objs.append(loaded)
-        except Exception:
-            # Some pages include invalid JSON-LD; ignore
-            continue
-    return objs
-
-
-def _walk_json(obj):
-    """Yield dict nodes when walking arbitrarily nested JSON."""
-    if isinstance(obj, dict):
-        yield obj
-        for v in obj.values():
-            yield from _walk_json(v)
-    elif isinstance(obj, list):
-        for it in obj:
-            yield from _walk_json(it)
-
-
-def _normalize_stock(value: str | None) -> str | None:
-    if not value:
-        return None
-    v = value.strip().lower()
-    if "instock" in v or "in stock" in v:
-        return "In Stock"
-    if "outofstock" in v or "out of stock" in v:
-        return "Out of Stock"
-    return None
+        json.dump(categories_list, f, indent=2, ensure_ascii=False)
 
 
 # ----------------------------
-# Scrapers
+# Scraping
 # ----------------------------
-
 def scrape_category(start_url, max_pages=3):
-    """Scan category listing pages and return {prod_id: basic_item}."""
     found = {}
 
     for page_num in range(1, max_pages + 1):
@@ -121,9 +89,12 @@ def scrape_category(start_url, max_pages=3):
         print(f"Fetching category page {page_num}: {url}")
 
         html = fetch_html(url)
+        print("  HTML length:", len(html))
+        print("  Found /products/ links:", html.count("/products/"))
 
-        print("HTML length:", len(html))
-        print("Found /products/ links:", html.count("/products/"))
+        if not html:
+            print("  Empty HTML returned; stopping this category.")
+            break
 
         soup = BeautifulSoup(html, "html.parser")
         links = soup.select("a[href*='/products/']")
@@ -139,21 +110,24 @@ def scrape_category(start_url, max_pages=3):
                 continue
 
             prod_id = int(parts[idx + 1])
+
             name = a.get_text(" ", strip=True)
-            # Skip non-product / category-like links that sometimes appear in grids
-bad_names = {"airsoft rpgs"}
-if name.strip().lower() in bad_names:
-    continue
-            if not name or len(name) < 4 or prod_id in found:
+            if not name or len(name) < 4:
+                continue
+            if name.strip().lower() in BAD_NAMES:
+                continue
+            if prod_id in found:
                 continue
 
             price = 0.0
             img_url = ""
+
             card = a.find_parent(["div", "li", "article", "tr"])
             if card:
                 m = re.search(r"\$\s*([\d,]+\.\d{2})", card.get_text(" ", strip=True))
                 if m:
                     price = float(m.group(1).replace(",", ""))
+
                 img = card.find("img")
                 if img:
                     src = img.get("data-src") or img.get("src") or ""
@@ -173,55 +147,71 @@ if name.strip().lower() in bad_names:
             found[prod_id] = item
             new_on_page += 1
 
-        print(f"  Found {new_on_page} products on page {page_num}.")
+        print(f"  New products found on page {page_num}: {new_on_page}")
         if new_on_page == 0:
             break
 
-        time.sleep(1.0)
+        time.sleep(SLEEP_BETWEEN_PAGES_SECONDS)
 
     return found
 
 
-def scrape_product_details(product_url: str) -> dict:
-    """Fetch a product page and extract stock/photos/description/details (+ price if found)."""
-    html = fetch_html(product_url)
-    soup = BeautifulSoup(html, "html.parser")
+# ----------------------------
+# Main (non-interactive)
+# ----------------------------
+def main():
+    print("\n=== Evike Catalog Sync (Zyte API, Auto) ===")
 
-    out = {
-        "stock": None,        # "In Stock" / "Out of Stock"
-        "photos": [],         # list[str]
-        "description": None,  # str
-        "details": {},        # dict[str,str]
-        "p": None,            # optional float (overwrite if found)
-    }
+    # Refuse to run if placeholders weren't replaced
+    for cat in CATEGORIES_TO_SYNC:
+        if not cat["url"].startswith("http"):
+            raise RuntimeError(
+                f"CATEGORIES_TO_SYNC has a placeholder URL for '{cat['l']}'. "
+                f"Edit sync_evike.py and paste the real Evike category URL."
+            )
 
-    # 1) Try JSON-LD (most reliable when present)
-    jsonlds = _extract_jsonld_objects(soup)
-    for root in jsonlds:
-        for node in _walk_json(root):
-            # Product node often has @type: Product
-            t = node.get("@type")
-            if isinstance(t, list):
-                is_product = any(str(x).lower() == "product" for x in t)
+    catalog = load_catalog()
+
+    for cat in CATEGORIES_TO_SYNC:
+        print(f"\n--- Syncing category: {cat['l']} ---")
+        live_items = scrape_category(cat["url"], max_pages=MAX_PAGES_PER_CATEGORY)
+
+        if not live_items:
+            print("  0 items returned; leaving this category as-is.")
+            continue
+
+        existing = next((c for c in catalog if c.get("k") == cat["k"]), None)
+        old_map = {item["id"]: item for item in (existing.get("i", []) if existing else [])}
+
+        merged = []
+        added = 0
+
+        for prod_id, fresh in live_items.items():
+            if prod_id in old_map:
+                kept = old_map[prod_id]
+                kept["n"] = fresh["n"]
+                if fresh["p"] > 0:
+                    kept["p"] = fresh["p"]
+                if fresh.get("image"):
+                    kept["image"] = fresh["image"]
+                merged.append(kept)
             else:
-                is_product = str(t).lower() == "product"
+                merged.append(fresh)
+                added += 1
 
-            if not is_product:
-                continue
+        removed = len(set(old_map.keys()) - set(live_items.keys()))
 
-            # Description
-            if not out["description"] and isinstance(node.get("description"), str):
-                out["description"] = node["description"].strip()
+        if existing:
+            existing["l"] = cat["l"]
+            existing["i"] = merged
+        else:
+            catalog.append({"k": cat["k"], "l": cat["l"], "i": merged})
 
-            # Images
-            img = node.get("image")
-            if isinstance(img, str):
-                out["photos"].append(img)
-            elif isinstance(img, list):
-                out["photos"].extend([x for x in img if isinstance(x, str)])
+        save_catalog(catalog)
+        print(f"  Active items: {len(merged)} | Added: {added} | Removed: {removed}")
 
-            # Offers (price + availability)
-            offers = node.get("offers")
-            for offers_node in _walk_json(offers):
-                avail = offers_node.get("availability")
-                s
+    print(f"\nAll done. Saved: {CATALOG_FILE}")
+
+
+if __name__ == "__main__":
+    main()
