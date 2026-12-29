@@ -167,6 +167,16 @@ function bindPose(mdl, sm) {
  bs.forEach(b => {const pw = W.has(b.parent) ? W.get(b.parent) : b.parent.matrixWorld; pw.clone().invert().multiply(W.get(b)).decompose(b.position, b.quaternion, b.scale)});
  mdl.updateMatrixWorld(true);
 }
+function fixRifleWristTwist() {
+ if (POSE == 'pistol' || POSE == 'grenade' || HELD !== 'primary' || S.rifle == null) return;
+ const side = DOM_HAND === 'left' ? 'right' : 'left', hand = BM[side + 'hand'], middle = BM[side + 'handmiddle1'];
+ if (!hand) return;
+ const ax = middle ? middle.position.clone().normalize() : V(0, 1, 0);
+ const q = hand.quaternion, p = V(q.x, q.y, q.z).projectOnVector(ax);
+ const tw = new T.Quaternion(p.x, p.y, p.z, q.w).normalize();
+ // Remove the full local wrist twist from the non-dominant hand.
+ q.multiply(tw.clone().invert()).normalize();
+}
 const POSES = [['idle', 'Idle'], ['firing', 'Firing Rifle'], ['strafe', 'Strafe Right'], ['pistol', 'Pistol Idle'], ['grenade', 'Grenade Throw'], ['reload', 'Reloading'], ['pfiring', 'Prone Firing Rifle'], ['preload', 'Prone Reloading']];
 const FILES = {
  male:{idle:'male', ridle:'male_rifle_idle', firing:'male_firing_rifle', strafe:'male_strafe_right', pistol:'male_pistol_idle', grenade:'male_grenade_throw', reload:'male_reload', pfiring:'male_prone_firing_rifle', preload:'male_prone_reload'},
@@ -243,6 +253,7 @@ function onModel(gltf) {
   clip.tracks = clip.tracks.filter(t => !/\.scale$/i.test(t.name));
   clip.tracks.forEach(t => {if (/hips\.position$/i.test(t.name)) {const v = t.values; for (let i = 3; i < v.length; i += 3) {v[i] = v[0]; v[i + 2] = v[2]}}});
   MIX = new T.AnimationMixer(mdl); MIX.clipAction(clip).play(); MIX.update(0);
+  fixRifleWristTwist();
   mdl.position.set(0, 0, 0); wr.scale.setScalar(1); man.updateMatrixWorld(true); mdl.updateMatrixWorld(true);
  const b2 = bounds(mdl, true), s2 = b2.getSize(V(0,0,0)), Lnow = chainLen(mdl);
  if (!b2.isEmpty() && Math.max(s2.y, s2.z) > 1e-6) {
@@ -398,7 +409,7 @@ $('rv').onclick = () => {home(); ytg = 0; place()};
  if (!ptr.size) {
   if (ytg !== null) {let d = ytg - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); yaw += d * .12; pitch += (.05 - pitch) * .12; if (Math.abs(d) < .002) ytg = null; place()}
   else if (auto) {yaw -= .006; place()}
- }{const dt = clk.getDelta(); if (MIX && playing) {MIX.update(dt); if (BM.lefthand && BM.leftforearm && (POSE !== 'idle' || (S.rifle != null && HELD === 'primary')) && !/^(pistol|grenade)$/.test(POSE)) {const ax = BM.lefthandmiddle1 ? BM.lefthandmiddle1.position.clone().normalize() : V(0, 1, 0); const q = BM.lefthand.quaternion, p = V(q.x, q.y, q.z).projectOnVector(ax), tw = new T.Quaternion(p.x, p.y, p.z, q.w).normalize(); BM.leftforearm.quaternion.multiply(tw.clone().slerp(new T.Quaternion(), 0.35)); q.premultiply(tw.clone().invert().slerp(new T.Quaternion(), 0.35))}}}
+ }{const dt = clk.getDelta(); if (MIX && playing) {MIX.update(dt); fixRifleWristTwist()}}
  rd.render(sc, cam);
 })();
 
