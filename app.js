@@ -174,8 +174,8 @@ function fixRifleWristTwist() {
  const ax = middle ? middle.position.clone().normalize() : V(0, 1, 0);
  const q = hand.quaternion, p = V(q.x, q.y, q.z).projectOnVector(ax);
  const tw = new T.Quaternion(p.x, p.y, p.z, q.w).normalize();
- // Remove the full local wrist twist from the non-dominant hand.
- q.multiply(tw.clone().invert()).normalize();
+ // Remove the full parent-space wrist twist from the non-dominant hand.
+ q.premultiply(tw.clone().invert()).normalize();
 }
 const POSES = [['idle', 'Idle'], ['firing', 'Firing Rifle'], ['strafe', 'Strafe Right'], ['pistol', 'Pistol Idle'], ['grenade', 'Grenade Throw'], ['reload', 'Reloading'], ['pfiring', 'Prone Firing Rifle'], ['preload', 'Prone Reloading']];
 const FILES = {
