@@ -19,7 +19,7 @@ ZYTE_API_KEY = os.environ.get("ZYTE_API_KEY")
 
 # Start from only the TOP category pages; the crawler discovers subpages automatically.
 SEEDS = [
-    {"k": "weapons", "l": "Weapons / Airsoft Guns", "url": "https://evike.com/shop/21/"},
+    {"k": "airsoft", "l": "Airsoft Guns", "url": "https://evike.com/shop/21/"},
     {"k": "tactical", "l": "Tactical / Apparel", "url": "https://evike.com/shop/30/"},
 ]
 
