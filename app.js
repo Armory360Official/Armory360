@@ -279,6 +279,7 @@ $('status').textContent = NOTE || HINT; NOTE = '';
 let gltfLoader = null, CUR_KEY = '';
 function loadModel(sex) {
  if (!gltfLoader) gltfLoader = new T.GLTFLoader();
+ $('gm')?.classList.toggle('on', sex == 'male'); $('gf')?.classList.toggle('on', sex == 'female');
 const hasWeapon = HELD !== 'none' && (HELD !== 'primary' || S.rifle != null);
 const useRidle = POSE == 'idle' && hasWeapon && FILES[sex].ridle;
  const key = useRidle ? 'ridle' : POSE;
@@ -583,7 +584,7 @@ function getSb() {
   _sb = window.supabase.createClient(SB_URL, SB_KEY);
   _sb.auth.onAuthStateChange((_ev, sess) => {
    USER = sess?.user || null;
-   loadProfile();
+   loadProfile(false);
    loadSavedBuilds();
   });
  }
@@ -700,7 +701,7 @@ function renderHeaderAccount() {
  btn.innerHTML = `<span style="display:inline-flex;align-items:center;gap:7px"><img src="${pic}" style="width:24px;height:24px;border-radius:50%;object-fit:cover;border:1px solid #d4a838"><span>${esc(name)}</span></span>`;
 }
 
-async function loadProfile() {
+async function loadProfile(applyDefaults = true) {
  const s = getSb();
  if (!s || !USER) { PROFILE = null; renderHeaderAccount(); return; }
  const {data} = await s.from('profiles').select('*').eq('id', USER.id).maybeSingle();
@@ -714,7 +715,7 @@ async function loadProfile() {
   default_terrain: 'woodland'
  };
  renderHeaderAccount();
- if (!new URLSearchParams(location.search).get('build') && !EDIT_ID) {
+ if (applyDefaults && !new URLSearchParams(location.search).get('build') && !EDIT_ID) {
   if (document.getElementById('hs')) document.getElementById('hs').value = PROFILE.default_height || 178;
   if (document.getElementById('ws')) document.getElementById('ws').value = PROFILE.default_weight || 72;
   if (typeof apply === 'function') apply();
