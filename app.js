@@ -221,12 +221,12 @@ function onModel(gltf) {
     m.needsUpdate = true;
    });
   }
-  if (o.isBone) {bones.push(o); const k = bname(o.name); if (!BM[k]) BM[k] = o}
+ if (o.isBone) {bones.push(o); const k = bname(o.name); if (!BM[k]) BM[k] = o}
  });
  // measure, ground, dress and place gear against the bind pose, so the result does not depend on which frame the file's own pose is
  const saved = bones.map(b => [b, b.position.clone(), b.quaternion.clone(), b.scale.clone()]);
  try {if (sms[0]) bindPose(mdl, sms[0])} catch (err) {console.warn('Armory360: bind pose skipped', err)}
- mdl.updateMatrixWorld(true); const Lb = chainLen(mdl);
+ Object.values(BM).forEach(b => b.userData.q0 = b.quaternion.clone());
  {let big = null; mdl.traverse(o => {if (o.isMesh && (!big || o.geometry.attributes.position.count > big.geometry.attributes.position.count)) big = o});
   const sp = new URLSearchParams(location.search).get('skin'), tone = sp ? parseInt(sp.replace('#', ''), 16) : SEX == 'female' ? 0xd9a07f : 0xc68e6e;   // ?skin=c8906e forces a color
   if (big) {big.geometry.deleteAttribute('color'); (Array.isArray(big.material) ? big.material : [big.material]).forEach(m => {m.map = null; m.vertexColors = false; m.color.set(tone); m.needsUpdate = true;})}}
@@ -394,11 +394,11 @@ $('dbg').onclick = async () => {const t = LOGS.join('\n'); try {await navigator.
 $('rv').onclick = () => {home(); ytg = 0; place()};
 (function loop() {
  requestAnimationFrame(loop);
-{const dt = clk.getDelta(); if (MIX && playing) {MIX.update(dt); if (BM.lefthand && BM.leftforearm) {const e = new T.Euler().setFromQuaternion(BM.lefthand.quaternion, 'YXZ'); const tw = e.y; BM.leftforearm.rotateY(tw * 0.65); e.y = tw * 0.35; BM.lefthand.quaternion.setFromEuler(e)}}}
+
  if (!ptr.size) {
   if (ytg !== null) {let d = ytg - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); yaw += d * .12; pitch += (.05 - pitch) * .12; if (Math.abs(d) < .002) ytg = null; place()}
   else if (auto) {yaw -= .006; place()}
- }
+ }{const dt = clk.getDelta(); if (MIX && playing) {MIX.update(dt); if (BM.lefthand && BM.leftforearm && BM.lefthand.userData.q0) {const dq = BM.lefthand.userData.q0.clone().invert().multiply(BM.lefthand.quaternion); const e = new T.Euler().setFromQuaternion(dq, 'YXZ'); const tw = e.y; BM.leftforearm.rotateY(tw * 0.65); e.y = tw * 0.35; BM.lefthand.quaternion.copy(BM.lefthand.userData.q0).multiply(new T.Quaternion().setFromEuler(e))}}}
  rd.render(sc, cam);
 })();
 
