@@ -4,34 +4,37 @@ import os
 import re
 import time
 from collections import deque
-from urllib.parse import urljoin, urlparse, urldefrag
+from urllib.parse import urljoin, urlparse
 
 import requests
 from bs4 import BeautifulSoup
 
-BASE_DOMAIN = "evike.com"
-BASE_URL = "https://evike.com"
-
+# ----------------------------
+# CONFIG
+# ----------------------------
+BASE_URL = "https://www.evike.com"
 CATALOG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "catalog.json")
 
 ZYTE_API_URL = "https://api.zyte.com/v1/extract"
-ZYTE_API_KEY = os.environ.get("ZYTE_API_KEY")
+ZYTE_API_KEY = os.environ.get("ZYTE_API_KEY")  # set as GitHub Actions secret
 
-# Start from only the TOP category pages; the crawler discovers subpages automatically.
-SEEDS = [
-    {"k": "airsoft", "l": "Airsoft Guns", "url": "https://evike.com/shop/21/"},
-    {"k": "tactical", "l": "Tactical / Apparel", "url": "https://evike.com/shop/30/"},
+# Hub pages you provided
+HUBS = [
+    {"k": "weapons", "l": "Weapons / Airsoft Guns", "url": "https://www.evike.com/airsoft-guns/"},
+    {"k": "tactical", "l": "Tactical / Apparel", "url": "https://www.evike.com/airsoft-tactical-gear-apparel/"},
 ]
 
-# Safety limits so you don't accidentally crawl forever.
-MAX_LIST_PAGES_PER_CATEGORY = int(os.environ.get("MAX_LIST_PAGES_PER_CATEGORY", "400"))
-MAX_PRODUCTS_PER_CATEGORY = int(os.environ.get("MAX_PRODUCTS_PER_CATEGORY", "20000"))
+# Limits (keep sane so Actions doesn’t run forever)
+DISCOVERY_MAX_PAGES_PER_HUB = int(os.environ.get("DISCOVERY_MAX_PAGES_PER_HUB", "200"))
+MAX_PAGINATION_PAGES_PER_CATEGORY = int(os.environ.get("MAX_PAGINATION_PAGES_PER_CATEGORY", "50"))
 SLEEP_SECONDS = float(os.environ.get("SLEEP_SECONDS", "0.2"))
 
-
+# ----------------------------
+# Zyte API fetch
+# ----------------------------
 def fetch_html(url: str) -> str:
     if not ZYTE_API_KEY:
-        raise RuntimeError("Missing ZYTE_API_KEY env var")
+        raise RuntimeError("Missing ZYTE_API_KEY env var (add it as a GitHub Actions secret).")
 
     auth = base64.b64encode(f"{ZYTE_API_KEY}:".encode("utf-8")).decode("utf-8")
     r = requests.post(
@@ -41,132 +44,157 @@ def fetch_html(url: str) -> str:
         timeout=90,
     )
     r.raise_for_status()
-    return (r.json().get("browserHtml") or "")
+    return (r.json().get("browserHtml") or "").strip()
 
 
+# ----------------------------
+# Helpers
+# ----------------------------
 def same_site(url: str) -> bool:
     try:
-        host = urlparse(url).netloc.lower()
+        return urlparse(url).netloc.lower().endswith("evike.com")
     except Exception:
         return False
-    return host == BASE_DOMAIN or host.endswith("." + BASE_DOMAIN)
 
+def normalize_url(u: str) -> str:
+    u = u.split("#", 1)[0]
+    return u.rstrip("/") + "/"
 
-def normalize_url(url: str) -> str:
-    # Make absolute, drop fragments
-    abs_url = urljoin(BASE_URL, url)
-    abs_url, _frag = urldefrag(abs_url)
-    return abs_url
-
-
-def is_shop_page(url: str) -> bool:
-    # Evike category/subcategory listing pages tend to be /shop/<...>/
+def looks_like_category(url: str) -> bool:
+    # We treat these as category-ish pages to crawl for products and more subcategories.
+    # (Evike uses many patterns; keep it broad but exclude product pages.)
+    if "/products/" in url:
+        return False
     path = urlparse(url).path.lower()
-    return path.startswith("/shop/")
+    if path in ("/", ""):
+        return False
+    # common category patterns
+    return any(seg in path for seg in ["/shop/", "/c/", "/airsoft-", "/tactical-", "/gear", "/apparel", "/guns", "/knives", "/grenades"])
 
-
-def extract_links(soup: BeautifulSoup) -> list[str]:
+def extract_links(html: str, base: str) -> list[str]:
+    soup = BeautifulSoup(html, "html.parser")
     out = []
     for a in soup.select("a[href]"):
-        href = a.get("href")
+        href = a.get("href") or ""
         if not href:
             continue
-        u = normalize_url(href)
-        if same_site(u):
-            out.append(u)
+        absu = urljoin(base, href)
+        if not same_site(absu):
+            continue
+        out.append(normalize_url(absu))
     return out
 
+def extract_product_ids_from_html(html: str) -> set[int]:
+    # Find /products/<id>/ occurrences anywhere in the HTML
+    ids = set()
+    for m in re.finditer(r"/products/(\d{3,})/", html):
+        try:
+            ids.add(int(m.group(1)))
+        except Exception:
+            pass
+    return ids
 
-def extract_product_ids_and_urls(soup: BeautifulSoup) -> dict[int, str]:
-    found = {}
-    for a in soup.select("a[href*='/products/']"):
-        href = a.get("href") or ""
-        u = normalize_url(href)
-        parts = [p for p in urlparse(u).path.split("/") if p]
-        if "products" in parts:
-            i = parts.index("products")
-            if i + 1 < len(parts) and parts[i + 1].isdigit():
-                pid = int(parts[i + 1])
-                found[pid] = f"{BASE_URL}/products/{pid}/"
-    return found
-
-
-def pick_stock_text(obj) -> str | None:
-    """
-    Convert schema.org availability into "In Stock"/"Out of Stock" if possible.
-    """
-    if not obj:
-        return None
-    s = str(obj).lower()
-    if "instock" in s:
-        return "In Stock"
-    if "outofstock" in s:
-        return "Out of Stock"
-    return None
-
-
-def first_jsonld_product(soup: BeautifulSoup) -> dict | None:
-    scripts = soup.select("script[type='application/ld+json']")
-    for sc in scripts:
-        txt = sc.get_text(strip=True)
+def extract_jsonld_objects(soup: BeautifulSoup) -> list[dict]:
+    objs = []
+    for tag in soup.select("script[type='application/ld+json']"):
+        txt = (tag.get_text() or "").strip()
         if not txt:
             continue
         try:
             data = json.loads(txt)
+            if isinstance(data, list):
+                objs.extend([x for x in data if isinstance(x, dict)])
+            elif isinstance(data, dict):
+                objs.append(data)
         except Exception:
             continue
+    return objs
 
-        # JSON-LD can be dict or list; and may contain @graph
-        candidates = []
-        if isinstance(data, dict):
-            if "@graph" in data and isinstance(data["@graph"], list):
-                candidates.extend(data["@graph"])
-            else:
-                candidates.append(data)
-        elif isinstance(data, list):
-            candidates.extend(data)
+def pick_product_jsonld(objs: list[dict]) -> dict | None:
+    # Try to find Product schema
+    for o in objs:
+        t = o.get("@type")
+        if t == "Product":
+            return o
+        if isinstance(t, list) and "Product" in t:
+            return o
+    # Sometimes it's nested in @graph
+    for o in objs:
+        graph = o.get("@graph")
+        if isinstance(graph, list):
+            for g in graph:
+                if isinstance(g, dict):
+                    t = g.get("@type")
+                    if t == "Product" or (isinstance(t, list) and "Product" in t):
+                        return g
+    return None
 
-        for c in candidates:
-            if isinstance(c, dict) and str(c.get("@type", "")).lower() == "product":
-                return c
+def availability_to_stock(v: str | None) -> str | None:
+    if not v:
+        return None
+    s = str(v).lower()
+    # schema.org URLs often end with InStock / OutOfStock etc.
+    if "instock" in s:
+        return "In Stock"
+    if "outofstock" in s:
+        return "Out of Stock"
+    if "preorder" in s or "pre-order" in s:
+        return "Out of Stock"
     return None
 
 
-def scrape_product(product_url: str) -> dict:
-    html = fetch_html(product_url)
-    soup = BeautifulSoup(html, "html.parser")
+# ----------------------------
+# Crawl/discovery
+# ----------------------------
+def discover_category_pages(hub_url: str) -> list[str]:
+    """
+    BFS crawl starting at hub_url, collecting category-like pages.
+    We stop after DISCOVERY_MAX_PAGES_PER_HUB pages to avoid infinite crawling.
+    """
+    seen = set()
+    q = deque([normalize_url(hub_url)])
+    categories = set()
 
-    item = {}
+    while q and len(seen) < DISCOVERY_MAX_PAGES_PER_HUB:
+        url = q.popleft()
+        if url in seen:
+            continue
+        seen.add(url)
 
-    # Prefer JSON-LD (more stable than page selectors)
-    prod = first_jsonld_product(soup)
-    if prod:
-        item["n"] = prod.get("name")
-        item["description"] = prod.get("description")
-        imgs = prod.get("image")
-        if isinstance(imgs, str):
-            item["photos"] = [imgs]
-        elif isinstance(imgs, list):
-            item["photos"] = [x for x in imgs if isinstance(x, str)]
+        html = fetch_html(url)
+        if not html:
+            continue
 
-        offers = prod.get("offers")
-        if isinstance(offers, dict):
-            # price
-            price = offers.get("price")
-            try:
-                item["p"] = float(price)
-            except Exception:
-                pass
-            # availability -> stock
-            stock = pick_stock_text(offers.get("availability"))
-            if stock:
-                item["stock"] = stock
+        if looks_like_category(url):
+            categories.add(url)
 
-    # Fallbacks if JSON-LD was missing/incomplete
-    if "n" not in item or not item.get("n"):
-        h1 = soup.select_one("h1")
-        if h1:
-            item["n"] = h1.get_text(" ", strip=True)
+        for link in extract_links(html, url):
+            if link in seen:
+                continue
+            if looks_like_category(link):
+                q.append(link)
 
-    # Fallback stock detection by text (best-effort)
-    if not item.get("stock"
+        time.sleep(SLEEP_SECONDS)
+
+    return sorted(categories)
+
+def scrape_category_for_products(category_url: str) -> dict[int, dict]:
+    """
+    Paginate category_url?page=1..N until a page yields 0 new product IDs.
+    Returns a dict of product_id -> base item info (url only at this stage).
+    """
+    found: dict[int, dict] = {}
+    for page_num in range(1, MAX_PAGINATION_PAGES_PER_CATEGORY + 1):
+        page_url = f"{category_url}?page={page_num}"
+        html = fetch_html(page_url)
+        if not html:
+            break
+
+        ids = extract_product_ids_from_html(html)
+        new = 0
+        for pid in ids:
+            if pid not in found:
+                found[pid] = {
+                    "id": pid,
+                    "url": f"{BASE_URL}/products/{pid}/",
+          
