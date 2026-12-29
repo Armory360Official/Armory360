@@ -1,15 +1,12 @@
 [
   {
-    "k": "rifle",
-    "l": "Airsoft Guns",
-    "i": [
-      {
-        "id": 43151,
-        "n": "Airsoft RPGs",
-        "p": 0.0,
-        "c": "#2b2e2a",
-        "url": "https://evike.com/products/43151/"
-      }
-    ]
+    "k": "weapons",
+    "l": "Weapons / Airsoft Guns",
+    "i": []
+  },
+  {
+    "k": "tactical",
+    "l": "Tactical / Apparel",
+    "i": []
   }
 ]
