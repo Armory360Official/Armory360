@@ -398,7 +398,7 @@ $('rv').onclick = () => {home(); ytg = 0; place()};
  if (!ptr.size) {
   if (ytg !== null) {let d = ytg - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); yaw += d * .12; pitch += (.05 - pitch) * .12; if (Math.abs(d) < .002) ytg = null; place()}
   else if (auto) {yaw -= .006; place()}
- }{const dt = clk.getDelta(); if (MIX && playing) {MIX.update(dt); if (BM.lefthand && BM.leftforearm && BM.lefthand.userData.q0) {const dq = BM.lefthand.userData.q0.clone().invert().multiply(BM.lefthand.quaternion); const e = new T.Euler().setFromQuaternion(dq, 'YXZ'); const tw = e.y; BM.leftforearm.rotateY(tw * 0.65); e.y = tw * 0.35; BM.lefthand.quaternion.copy(BM.lefthand.userData.q0).multiply(new T.Quaternion().setFromEuler(e))}}}
+ }{const dt = clk.getDelta(); if (MIX && playing) {MIX.update(dt); if (BM.lefthand && BM.leftforearm && (POSE !== 'idle' || (S.rifle != null && HELD === 'primary')) && !/^(pistol|grenade)$/.test(POSE)) {const ax = BM.lefthandmiddle1 ? BM.lefthandmiddle1.position.clone().normalize() : V(0, 1, 0); const q = BM.lefthand.quaternion, p = V(q.x, q.y, q.z).projectOnVector(ax), tw = new T.Quaternion(p.x, p.y, p.z, q.w).normalize(); BM.leftforearm.quaternion.multiply(tw.clone().slerp(new T.Quaternion(), 0.35)); q.premultiply(tw.clone().invert().slerp(new T.Quaternion(), 0.35))}}}
  rd.render(sc, cam);
 })();
 
